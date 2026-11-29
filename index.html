@@ -7,7 +7,7 @@
      die fertige Policy ersetzt (inkl. sha256-Hashes der beiden Inline-Skript-Bloecke dieser Datei --
      aendert sich also bei jedem Build automatisch mit). Nur per Meta-Tag lieferbare Direktiven; einige
      (z. B. frame-ancestors) funktionieren nur per HTTP-Header und werden hier bewusst weggelassen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-wr5CaMUyj2F7nxfGbmvLbkR/+05kH5C2Rgs5Cpd6CYE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-ChVp7W/f55/4F0u1YMNWu+p1+yAR6Eu3S7lQI+7hLEQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#7a2e3a">
 <meta name="color-scheme" content="light dark">
@@ -923,7 +923,7 @@ for (const C of [Map, WeakMap]) {
 // ---------------------------------------------------------------
 // Konstanten / Helfer
 // ---------------------------------------------------------------
-const APP_VERSION = '2.60.0';
+const APP_VERSION = '2.60.1';
 const REF_W = 900;              // Strichstärke "3" entspricht 3 px auf einer 900 px breiten Seite
 const LEGACY_REF_W = 900;       // Annahme für Annotationen im alten Pixel-Format (v1)
 const MIN_ZOOM = 0.4, MAX_ZOOM = 5;
@@ -6463,7 +6463,13 @@ function pickLrclib(hits, artist, title) {
     return tOk && aOk;
   });
   if (!ok.length) return null;
-  const best = ok.find(x => x.syncedLyrics) || ok[0];
+  // ab v2.60.1: nicht mehr der erste Treffer, sondern der vollständigste (LRCLIB enthält oft gekürzte Einträge,
+  // z. B. ohne letzte Strophe); unter annähernd gleich langen die zeitgestempelte Fassung
+  const nl = (x) => Math.max(
+    (x.plainLyrics || '').split('\n').filter(l => l.trim()).length, lrcToPlain(x.syncedLyrics || '').split('\n').filter(l => l.trim()).length);
+  const mx = Math.max(...ok.map(nl));
+  const full = ok.filter(x => nl(x) >= mx * 0.92);
+  const best = full.find(x => x.syncedLyrics) || full[0];
   const plain = (best.plainLyrics || '').trim() || lrcToPlain(best.syncedLyrics);
   if (!plain) return null;
   return { lyrics: plain, lrc: (best.syncedLyrics || '').trim() || null, artist: best.artistName, title: best.trackName, source: 'LRCLIB' };
@@ -6471,7 +6477,10 @@ function pickLrclib(hits, artist, title) {
 async function searchLrclib(songName) {
   const { artist, title } = splitArtistTitle(songName);
   if (artist) {
-    const r = pickLrclib(await lrclibSearch({ track_name: title, artist_name: artist }), artist, title);
+    // beide Abfragen zusammenlegen (ab v2.60.1), damit ein vollständigerer Eintrag nicht übersehen wird
+    const a = await lrclibSearch({ track_name: title, artist_name: artist }), b = await lrclibSearch({ q: songName });
+    const hits = a.concat(b.filter(x => !a.some(y => y && x && y.id === x.id)));
+    const r = pickLrclib(hits, artist, title);
     if (r) return r;
   }
   return pickLrclib(await lrclibSearch({ q: songName }), '', title) ||

@@ -34,6 +34,9 @@ In `index.html` oben im `CONFIG`-Block steht die `CLIENT_ID` (OAuth-Client-Typ �
 
 ## Änderungslog
 
+### v2.60.1 – Lyrics: vollständigster LRCLIB-Eintrag statt erster Treffer
+- Gemeldet bei «Wanted Dead Or Alive»: es wurden Lyrics ohne die letzten Strophen geladen. Die Suche wählt nun unter allen passenden LRCLIB-Treffern (beide Abfragen zusammengelegt) den vollständigsten (meiste Zeilen), bei ähnlicher Länge die zeitgestempelte Fassung
+
 ### v2.60.0 – Dropbox: Hinweis auf neue Dateien beim Start
 - Beim App-Start (verbunden, online, bei Google angemeldet) prüft die App den Dropbox-Ordner; neue, noch nicht importierte Dateien werden in einem Pop-up gemeldet, mit Knopf «Abgleichen & verknüpfen …» (öffnet den Abgleich mit Vorschau). Jede Datei wird nur einmal gemeldet
 
