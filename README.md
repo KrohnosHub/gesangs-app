@@ -34,6 +34,9 @@ In `index.html` oben im `CONFIG`-Block steht die `CLIENT_ID` (OAuth-Client-Typ �
 
 ## Änderungslog
 
+### v2.61.0 – Tablet: Bildschirm bleibt standardmässig an
+- Auf Tablets (Touch, Bildschirm ≥ 600 px) ist «☼ Bildschirm an» ohne eigene Einstellung jetzt von Anfang an aktiv (wird beim Start und bei der ersten Berührung angefordert); wer den Knopf bewusst umschaltet, behält seine Wahl je Gerät. Auf PC und Handy bleibt es wie bisher aus
+
 ### v2.60.1 – Lyrics: vollständigster LRCLIB-Eintrag statt erster Treffer
 - Gemeldet bei «Wanted Dead Or Alive»: es wurden Lyrics ohne die letzten Strophen geladen. Die Suche wählt nun unter allen passenden LRCLIB-Treffern (beide Abfragen zusammengelegt) den vollständigsten (meiste Zeilen), bei ähnlicher Länge die zeitgestempelte Fassung
 

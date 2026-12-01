@@ -1,6 +1,6 @@
 // Service Worker der Gesangs-App – hält Programm und pdf.js offline bereit.
 // Blätter und Notizen selbst liegen in IndexedDB (nicht hier).
-const VERSION = '2.60.1-9d4b829e';
+const VERSION = '2.61.0-09ea8510';
 const CACHE = 'gesangs-app-' + VERSION;
 // Vendor-Bibliotheken (pdf.js, Fonts, Wasm, Icons; ~4.7 MB) ändern sich praktisch nie zwischen
 // App-Versionen. Eigener Cache, dessen Name sich NICHT bei jedem Versions-Bump ändert, sondern
