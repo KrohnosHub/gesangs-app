@@ -34,6 +34,9 @@ In `index.html` oben im `CONFIG`-Block steht die `CLIENT_ID` (OAuth-Client-Typ �
 
 ## Änderungslog
 
+### v2.62.0 – PDF: Zeitangaben pro Abschnitt
+- «⋯ Mehr › ⏱ Zeitangaben pro Abschnitt setzen (PDF)»: setzt vor jeden Abschnitt (Absatz) eines PDFs mit Textebene ein Textfeld «0:00» in den linken Rand; es ist eine normale Text-Annotation (antippen mit «T Text» = ändern, ziehen = verschieben). Bestehende Anmerkungen bleiben unverändert, das PDF muss nicht neu erzeugt werden. «⏱ Zeitangaben entfernen» löscht nur diese Felder
+
 ### v2.61.0 – Tablet: Bildschirm bleibt standardmässig an
 - Auf Tablets (Touch, Bildschirm ≥ 600 px) ist «☼ Bildschirm an» ohne eigene Einstellung jetzt von Anfang an aktiv (wird beim Start und bei der ersten Berührung angefordert); wer den Knopf bewusst umschaltet, behält seine Wahl je Gerät. Auf PC und Handy bleibt es wie bisher aus
 

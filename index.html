@@ -7,7 +7,7 @@
      die fertige Policy ersetzt (inkl. sha256-Hashes der beiden Inline-Skript-Bloecke dieser Datei --
      aendert sich also bei jedem Build automatisch mit). Nur per Meta-Tag lieferbare Direktiven; einige
      (z. B. frame-ancestors) funktionieren nur per HTTP-Header und werden hier bewusst weggelassen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-geCK6Qm3RN4YkqVBBOGf8PHr09424um9qSK6qGZEfsQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-Vp3K9o7zLbmrDQH6I+Q/PuKifErIs6Cqn77/jpqWcI0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#7a2e3a">
 <meta name="color-scheme" content="light dark">
@@ -923,7 +923,7 @@ for (const C of [Map, WeakMap]) {
 // ---------------------------------------------------------------
 // Konstanten / Helfer
 // ---------------------------------------------------------------
-const APP_VERSION = '2.61.0';
+const APP_VERSION = '2.62.0';
 const REF_W = 900;              // Strichstärke "3" entspricht 3 px auf einer 900 px breiten Seite
 const LEGACY_REF_W = 900;       // Annahme für Annotationen im alten Pixel-Format (v1)
 const MIN_ZOOM = 0.4, MAX_ZOOM = 5;
@@ -4039,6 +4039,8 @@ $('toolMoreBtn').addEventListener('click', () => menuSheet('Ansicht & Optionen',
   { label: '☀ Helligkeit & Kontrast …', fn: () => $('dispBtn').click() },
   { label: $('fingerBtn').textContent.trim() + ' – antippen zum Wechseln', fn: () => $('fingerBtn').click() },
   { label: '☼ Bildschirm an halten: ' + (wakeWanted ? 'ein' : 'aus') + ' – antippen zum Wechseln', fn: () => $('wakeBtn').click() },
+  { label: '⏱ Zeitangaben pro Abschnitt setzen (PDF)', fn: () => addSectionTimes() },
+  { label: '⏱ Zeitangaben entfernen', fn: () => removeSectionTimes() },
   { label: '🗑 Seite leeren …', danger: true, fn: () => $('clearBtn').click() }
 ]));
 
@@ -7904,10 +7906,11 @@ async function extractPdfLines(blob) {
   const pdf = await task.promise;
   let creator = '';
   try { const md = await pdf.getMetadata(); creator = (md && md.info && md.info.Creator) || ''; } catch (e) {}
-  const pages = [];
+  const pages = [], sizes = [];
   try {
     for (let i = 1; i <= pdf.numPages; i++) {
       const pg = await pdf.getPage(i), tc = await pg.getTextContent();
+      sizes.push(pg.getViewport({ scale: 1 }));
       const items = tc.items.filter(it => it && typeof it.str === 'string' && it.str.length)
         .map(it => ({ s: it.str, x: it.transform[4], y: it.transform[5], hgt: Math.abs(it.transform[3]) || it.height || 10, w: it.width || 0 }))
         .sort((a, b) => (b.y - a.y) || (a.x - b.x));
@@ -7919,6 +7922,7 @@ async function extractPdfLines(blob) {
       }
       lines.forEach(l => {
         l.items.sort((a, b) => a.x - b.x);
+        l.x = l.items[0].x;
         let t = '', endX = null;
         for (const it of l.items) {
           if (endX !== null && it.x - endX > it.hgt * 0.15 && !/\s$/.test(t) && !/^\s/.test(it.s)) t += ' ';
@@ -7929,7 +7933,49 @@ async function extractPdfLines(blob) {
       pages.push(lines.filter(l => l.text.trim()).sort((a, b) => b.y - a.y));
     }
   } finally { try { task.destroy(); } catch (e) {} }
-  return { pages, creator };
+  return { pages, creator, sizes };
+}
+
+// ---------------------------------------------------------------
+// Zeitangaben pro Abschnitt im PDF (ab v2.62.0)
+// Setzt vor jeden Abschnitt (Absatz) einer PDF mit Textebene ein kleines, frei verschiebbares Textfeld «0:00» in den
+// linken Rand. Es sind normale Text-Annotationen (Werkzeug «T Text»: antippen = ändern, ziehen = verschieben) und
+// liegen damit wie alle Anmerkungen an der PDF-Datei -- bereits gesetzte Texte/Zeichnungen bleiben unberührt.
+// Markiert mit tm:1, damit «Zeitangaben entfernen» nur diese Felder löscht.
+// ---------------------------------------------------------------
+function timeLabelsFor(lines, vp) {
+  if (!lines.length) return [];
+  const gaps = []; for (let i = 1; i < lines.length; i++) gaps.push(lines[i - 1].y - lines[i].y);
+  const sorted = gaps.slice().sort((a, b) => a - b), med = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+  const starts = lines.filter((l, i) => i === 0 || (med > 0 && gaps[i - 1] > med * 1.45));
+  const minX = Math.min(...lines.map(l => l.x));
+  return starts.map(l => {
+    const hgt = Math.min(l.h || 10, 14) * 0.85, [vx, vy] = vp.convertToViewportPoint(minX, l.y + (l.h || 10) * 0.8);
+    const z = Math.max(0.012, Math.min(hgt, 11) / vp.width), x = Math.max(0.006, minX / vp.width - 0.062);
+    return { x: r5(x), y: r5(vy / vp.width), z: r5(z) };
+  });
+}
+async function addSectionTimes() {
+  if (!ready || !currentFile || !currentBlob || sheetKind !== 'sheet' || currentFile.mimeType !== 'application/pdf') { toast('Nur bei PDF-Blättern mit Textebene möglich.'); return; }
+  if (Object.values(annotData.pages).some(a => a.some(o => o.tm))) { toast('Zeitangaben sind schon gesetzt – zum Neusetzen zuerst «Zeitangaben entfernen».', 4500); return; }
+  setStatus('Abschnitte werden gesucht …', 'saving');
+  let ex; try { ex = await extractPdfLines(currentBlob); } catch (e) { setStatus(''); fail('PDF konnte nicht gelesen werden', e); return; }
+  setStatus('');
+  let n = 0;
+  ex.pages.forEach((lines, i) => timeLabelsFor(lines, ex.sizes[i]).forEach(p => {
+    (annotData.pages[String(i + 1)] || (annotData.pages[String(i + 1)] = [])).push({ id: uid('o'), l: activeLayer, t: 'x', x: p.x, y: p.y, s: '0:00', z: p.z, c: '#8e2c1f', tm: 1 }); n++;
+  }));
+  if (!n) { toast('Keine Textebene gefunden (Scan?) – Zeitangaben bitte von Hand mit «T Text» setzen.', 5000); return; }
+  commitChange();
+  toast(n + ' Zeitfelder gesetzt. Mit «T Text» antippen = Zeit ändern, ziehen = verschieben.', 5000);
+}
+function removeSectionTimes() {
+  const cnt = Object.values(annotData.pages).reduce((s, a) => s + a.filter(o => o.tm).length, 0);
+  if (!cnt) { toast('Keine Zeitangaben vorhanden.'); return; }
+  openModal({ title: 'Zeitangaben entfernen', body: [h('p', { text: cnt + ' Zeitfelder dieses PDFs löschen? Andere Anmerkungen bleiben erhalten.' })], buttons: [{ label: 'Abbrechen' }, { label: 'Entfernen', primary: true, fn: () => {
+    Object.keys(annotData.pages).forEach(k => { annotData.pages[k] = annotData.pages[k].filter(o => !o.tm); });
+    selId = null; commitChange();
+  } }] });
 }
 function pdfLinesToText(pages, { app = false } = {}) {
   const all = pages.flat();
