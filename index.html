@@ -7,7 +7,7 @@
      die fertige Policy ersetzt (inkl. sha256-Hashes der beiden Inline-Skript-Bloecke dieser Datei --
      aendert sich also bei jedem Build automatisch mit). Nur per Meta-Tag lieferbare Direktiven; einige
      (z. B. frame-ancestors) funktionieren nur per HTTP-Header und werden hier bewusst weggelassen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-Vp3K9o7zLbmrDQH6I+Q/PuKifErIs6Cqn77/jpqWcI0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-P8PCFF+J7wOLVP2/8zn1xHNPNwKG0M6AfaXOygFOuao='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#7a2e3a">
 <meta name="color-scheme" content="light dark">
@@ -923,7 +923,7 @@ for (const C of [Map, WeakMap]) {
 // ---------------------------------------------------------------
 // Konstanten / Helfer
 // ---------------------------------------------------------------
-const APP_VERSION = '2.62.0';
+const APP_VERSION = '2.63.0';
 const REF_W = 900;              // Strichstärke "3" entspricht 3 px auf einer 900 px breiten Seite
 const LEGACY_REF_W = 900;       // Annahme für Annotationen im alten Pixel-Format (v1)
 const MIN_ZOOM = 0.4, MAX_ZOOM = 5;
@@ -1973,7 +1973,7 @@ function updateAuthBanner() {
   const show = !tokenValid() && hadLogin() && !perf;
   b.style.display = show ? 'flex' : 'none';
   if (show) $('authBannerText').textContent = isOnline()
-    ? '🔒 Bei Google abgemeldet – Änderungen bleiben vorerst nur auf diesem Gerät. Tippe irgendwo oder «Anmelden».'
+    ? '🔒 Bei Google abgemeldet – Änderungen bleiben vorerst nur auf diesem Gerät (nichts geht verloren). ' + (practiceBusy() ? 'Zum Anmelden «Anmelden» tippen – beim Üben geschieht das nie von selbst.' : 'Tippe irgendwo oder «Anmelden».')
     : '📴 Offline und abgemeldet – alles bleibt lokal gespeichert und wird später abgeglichen.';
 }
 $('authBannerBtn').addEventListener('click', () => signIn());
@@ -2029,8 +2029,19 @@ authBtn2.addEventListener('click', signIn);
 // Das Google-Popup darf der Browser nur nach einer Nutzeraktion öffnen – deshalb hier, nicht im Hintergrund.
 // Bei Abbruch/Blockade erst nach einer Pause erneut versuchen (kein Dauer-Popup bei jedem Tipp).
 let authBusy = false, authCooldownUntil = 0;
+// Ab v2.63.0: Während geübt wird (Blatt offen, Auftritts-/Übungsmodus, Mini-Player sichtbar, Audio läuft) öffnet ein Tippen
+// KEIN Google-Fenster mehr. Bearbeitungen sind in dieser Zeit lokal gesichert (IndexedDB, «offen»-Liste bleibt erhalten)
+// und werden nach der nächsten Anmeldung abgeglichen; der Hinweisbalken zeigt den Zustand, «Anmelden» geht jederzeit.
+function practiceBusy() {
+  try {
+    if (perf || currentFile) return true;
+    const mp = document.getElementById('miniPlayer'); if (mp && mp.style.display !== 'none') return true;
+    return [...document.querySelectorAll('audio,video')].some(m => !m.paused && !m.ended);
+  } catch (e) { return false; }
+}
 document.addEventListener('pointerup', (e) => {
   if (!e.isTrusted || authBusy || perf || !tokenClient || !isOnline() || !hadLogin()) return;
+  if (practiceBusy()) return;
   if (Date.now() < authCooldownUntil) return;
   if (tokenValid() && Date.now() < tokenExpiry - 5 * 60000) return;
   if (e.target && e.target.closest && e.target.closest('#authBtn, #authBtn2, #authBannerBtn')) return;
@@ -2055,7 +2066,7 @@ async function rememberHint() {
 }
 async function trySilentToken() {
   if (!tokenClient || authBusy || !isOnline() || !hadLogin() || perf) return false;
-  if (tokenValid() && Date.now() < tokenExpiry - 5 * 60000) return false;
+  if (tokenValid() && Date.now() < tokenExpiry - 15 * 60000) return false;       // ab v2.63.0 früher (15 statt 5 min vor Ablauf)
   if (Date.now() < silentFailUntil) return false;
   authBusy = true;
   try {
@@ -2064,12 +2075,12 @@ async function trySilentToken() {
     silentFailUntil = 0;
     try { await (folderId ? syncAll(true) : afterSignIn()); } catch (e) {}
     return true;
-  } catch (e) { silentFailUntil = Date.now() + 120000; return false; }
+  } catch (e) { silentFailUntil = Date.now() + 45000; return false; }
   finally { authBusy = false; updateAuthBtn(); updateSyncState(); }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trySilentToken(); });
 window.addEventListener('online', () => setTimeout(trySilentToken, 800));
-setInterval(trySilentToken, 60000);     // erneuert vor Ablauf (nur wenn Token < 5 min gültig bzw. abgelaufen)
+setInterval(trySilentToken, 60000);     // erneuert vor Ablauf (nur wenn Token < 15 min gültig bzw. abgelaufen)
 
 // Diagnose: Diese Angaben müssen zur Google Cloud Console passen
 (function showDiag() {

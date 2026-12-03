@@ -34,6 +34,11 @@ In `index.html` oben im `CONFIG`-Block steht die `CLIENT_ID` (OAuth-Client-Typ �
 
 ## Änderungslog
 
+### v2.63.0 – Anmeldung stört beim Üben nicht mehr
+- Ein Tippen öffnet kein Google-Fenster mehr, solange ein Blatt (PDF/Text/Scan) offen ist, der Auftritts-/Übungsmodus läuft, der Mini-Player sichtbar ist oder Audio spielt; Anmelden nur noch über «Anmelden»/Balken oder beim nächsten Tipp in der Songliste
+- Stille Erneuerung der Anmeldung beginnt früher (15 statt 5 Minuten vor Ablauf) und versucht es nach einem Fehlschlag schneller erneut
+- Bearbeitungen sind in der Zwischenzeit lokal gesichert und werden nach der Anmeldung abgeglichen (Zähler «offen» im Statussymbol)
+
 ### v2.62.0 – PDF: Zeitangaben pro Abschnitt
 - «⋯ Mehr › ⏱ Zeitangaben pro Abschnitt setzen (PDF)»: setzt vor jeden Abschnitt (Absatz) eines PDFs mit Textebene ein Textfeld «0:00» in den linken Rand; es ist eine normale Text-Annotation (antippen mit «T Text» = ändern, ziehen = verschieben). Bestehende Anmerkungen bleiben unverändert, das PDF muss nicht neu erzeugt werden. «⏱ Zeitangaben entfernen» löscht nur diese Felder
 
