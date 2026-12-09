@@ -34,6 +34,11 @@ In `index.html` oben im `CONFIG`-Block steht die `CLIENT_ID` (OAuth-Client-Typ �
 
 ## Änderungslog
 
+### v2.64.0 – Netzstatus-Anzeige
+- Kleine Pille in der Kopfzeile: grün «Online», wenn Internet erreichbar ist, rot «Offline», wenn nicht (am Handy sehr schmal nur als Punkt). Geprüft mit einer echten Anfrage an Google alle 15 s und beim Wechsel des Netzes/beim Zurückkehren in die App – WLAN ohne Internet zeigt also «Offline». Hotspot und Heim-WLAN kann der Browser nicht unterscheiden (wie Schola-Planer Build 68 / Notator Build 471).
+- Wird die Verbindung wieder erreichbar und sind Änderungen offen, gleicht die App einmal automatisch mit Drive ab.
+- Nur im Code und in den automatischen Tests geprüft, nicht am echten Gerät.
+
 ### v2.63.0 – Anmeldung stört beim Üben nicht mehr
 - Ein Tippen öffnet kein Google-Fenster mehr, solange ein Blatt (PDF/Text/Scan) offen ist, der Auftritts-/Übungsmodus läuft, der Mini-Player sichtbar ist oder Audio spielt; Anmelden nur noch über «Anmelden»/Balken oder beim nächsten Tipp in der Songliste
 - Stille Erneuerung der Anmeldung beginnt früher (15 statt 5 Minuten vor Ablauf) und versucht es nach einem Fehlschlag schneller erneut

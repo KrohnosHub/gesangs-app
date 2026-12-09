@@ -7,7 +7,7 @@
      die fertige Policy ersetzt (inkl. sha256-Hashes der beiden Inline-Skript-Bloecke dieser Datei --
      aendert sich also bei jedem Build automatisch mit). Nur per Meta-Tag lieferbare Direktiven; einige
      (z. B. frame-ancestors) funktionieren nur per HTTP-Header und werden hier bewusst weggelassen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-P8PCFF+J7wOLVP2/8zn1xHNPNwKG0M6AfaXOygFOuao='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-zz0KMsR9pIY0xJ/tOVd5y8RpdQZqcfpJDvT7vyzdxc0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#7a2e3a">
 <meta name="color-scheme" content="light dark">
@@ -117,6 +117,14 @@
   #status.saving{color:var(--accent);}
   #status.error{color:var(--danger); cursor:pointer; text-decoration:underline dotted;}
   #status.ok{color:var(--ok);}
+  /* Netzstatus (v2.64.0, wie Schola-Planer Build 68 / Notator Build 471) */
+  .net{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid currentColor;flex:none}
+  .net i{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}
+  .net.on{color:#1f6b45;background:#dff3e7} .net.off{color:#b3261e;background:#fde7e4}
+  html[data-mode="dark"] .net.on{color:#6fd49b;background:#16332a} html[data-mode="dark"] .net.off{color:#ff8a80;background:#3d1b18}
+  @media (prefers-color-scheme: dark){ html[data-mode="auto"] .net.on{color:#6fd49b;background:#16332a} html[data-mode="auto"] .net.off{color:#ff8a80;background:#3d1b18} }
+  @media (max-width:560px){.net{font-size:11px;padding:2px 7px 2px 6px}.net i{width:7px;height:7px}}
+  @media (max-width:420px){.net{padding:4px}.net span{display:none}}
   #syncState{font-size:12px; color:var(--muted); white-space:nowrap; cursor:pointer; border:1px solid var(--border); border-radius:999px; padding:3px 9px;}
   #syncState.warn{color:var(--warn); border-color:var(--warn);}
   #syncState.ok{color:var(--ok);}
@@ -652,6 +660,7 @@
   <button id="perfBtn" title="Auftritts-/Übungsmodus: Vollbild ohne Werkzeuge, Umblättern per Tipp an den Rand" style="display:none;"><span>▶</span><span class="lbl-t"> Auftritt</span></button>
   <button id="topToggle" class="icon" title="Kopfzeile und Song-Leiste ausblenden (mehr Platz fürs Blatt)" style="display:none;">⌃</button>
   <button id="pianoBtn" class="icon" title="Klaviatur ein-/ausblenden (Taste P)">🎹</button>
+  <span id="net" class="net on" role="status" aria-live="polite"><i></i><span>Online</span></span>
   <span id="syncState" title="Synchronisierung – antippen zum Synchronisieren">…</span>
   <span id="status"></span>
   <button id="authBtn" class="primary">Anmelden</button>
@@ -923,7 +932,7 @@ for (const C of [Map, WeakMap]) {
 // ---------------------------------------------------------------
 // Konstanten / Helfer
 // ---------------------------------------------------------------
-const APP_VERSION = '2.63.0';
+const APP_VERSION = '2.64.0';
 const REF_W = 900;              // Strichstärke "3" entspricht 3 px auf einer 900 px breiten Seite
 const LEGACY_REF_W = 900;       // Annahme für Annotationen im alten Pixel-Format (v1)
 const MIN_ZOOM = 0.4, MAX_ZOOM = 5;
@@ -4523,6 +4532,29 @@ function showShell() {
 
 // Trigger
 window.addEventListener('online', () => { updateSyncState(); syncAll(true); });
+/* ---------- Netzstatus (v2.64.0) ----------
+   navigator.onLine allein reicht nicht (meldet «online» auch bei WLAN ohne Internet) – zusätzlich echte Anfrage an googleapis
+   (no-cors, no-store: umgeht den Service-Worker-Cache, Antwort egal), alle 15 s sowie bei online/offline/visibilitychange.
+   Hotspot und WLAN kann der Browser nicht unterscheiden. Nach Offline → Online einmal nachsynchronisieren, wenn Änderungen offen sind. */
+const NET = { ok:true, shown:false };
+function netShow() { const e = document.getElementById('net'); if (!e) return; e.className = 'net ' + (NET.ok ? 'on' : 'off');
+  e.title = NET.ok ? 'Internet erreichbar (WLAN oder Hotspot)' : 'Kein Internet – WLAN oder Hotspot des Handys prüfen. Gespeicherte Daten sind weiter nutzbar.';
+  e.innerHTML = '<i></i><span>' + (NET.ok ? 'Online' : 'Offline') + '</span>'; }
+async function netCheck() {
+  let ok = false;
+  if (navigator.onLine === false) ok = false;
+  else { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
+    await fetch('https://www.googleapis.com/drive/v3/about?fields=kind&_=' + Date.now(), { mode:'no-cors', cache:'no-store', signal:c.signal }); clearTimeout(t); ok = true; } catch (e) { ok = false; } }
+  const was = NET.ok;
+  if (ok !== NET.ok || !NET.shown) { NET.ok = ok; NET.shown = true; netShow(); }
+  if (ok && !was) { try { updateSyncState(); if (pendingCount() && tokenValid()) syncAll(true); } catch (e) {} }
+  return ok;
+}
+function netInit() { netShow(); netCheck();
+  addEventListener('online', netCheck); addEventListener('offline', () => { NET.ok = false; netShow(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) netCheck(); });
+  setInterval(() => { if (!document.hidden) netCheck(); }, 15000); }
+netInit();
 window.addEventListener('offline', updateSyncState);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { clearTimeout(persistTimer); persistAnnot(); clearTimeout(textPersistTimer); persistTextLocal(); libPersist(); }
