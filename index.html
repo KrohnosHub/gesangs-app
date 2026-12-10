@@ -7,7 +7,7 @@
      die fertige Policy ersetzt (inkl. sha256-Hashes der beiden Inline-Skript-Bloecke dieser Datei --
      aendert sich also bei jedem Build automatisch mit). Nur per Meta-Tag lieferbare Direktiven; einige
      (z. B. frame-ancestors) funktionieren nur per HTTP-Header und werden hier bewusst weggelassen. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-zz0KMsR9pIY0xJ/tOVd5y8RpdQZqcfpJDvT7vyzdxc0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com https://open.spotify.com 'sha256-aZLZjQGQSu+qdSuF733DEYh2wyno8prrEH8/eEncqJ4=' 'sha256-9nWSYM9E9nt+J2x2gu58KY9pWQ9582J4wZ8ERUkMBck='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://accounts.spotify.com https://api.spotify.com https://api.lyrics.ovh https://lrclib.net https://ws.audioscrobbler.com https://musicbrainz.org https://itunes.apple.com https://api.dropboxapi.com https://content.dropboxapi.com blob: data:; frame-src https://www.youtube.com https://open.spotify.com https://accounts.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#7a2e3a">
 <meta name="color-scheme" content="light dark">
@@ -932,7 +932,7 @@ for (const C of [Map, WeakMap]) {
 // ---------------------------------------------------------------
 // Konstanten / Helfer
 // ---------------------------------------------------------------
-const APP_VERSION = '2.64.0';
+const APP_VERSION = '2.65.0';
 const REF_W = 900;              // Strichstärke "3" entspricht 3 px auf einer 900 px breiten Seite
 const LEGACY_REF_W = 900;       // Annahme für Annotationen im alten Pixel-Format (v1)
 const MIN_ZOOM = 0.4, MAX_ZOOM = 5;
@@ -2646,7 +2646,7 @@ function renderSets() {
     if (!sets.length) list.append(h('div', { class: 'empty-note', text: 'Noch keine Setliste. Mit «+ Neue Setliste» anlegen; Songs fügst du über ihr ⋯-Menü hinzu.' }));
     sets.forEach(s => list.append(h('div', { class: 'file-item', onclick: () => { setView = s.id; renderSidebar(); } },
       h('span', { class: 'type-icon', text: '♫' }),
-      h('div', { class: 'mid' }, h('div', { class: 'name', text: s.n }), h('div', { class: 'sub', text: s.it.length + ' Lieder' })),
+      h('div', { class: 'mid' }, h('div', { class: 'name', text: s.n }), h('div', { class: 'sub', text: s.it.length + ' Lieder' + (s.of ? ' · ⤓ offline' : '') })),
       h('button', { class: 'more', text: '⋯', onclick: (e) => { e.stopPropagation(); setMenu(s.id); } }))));
     return;
   }
@@ -2658,6 +2658,7 @@ function renderSets() {
     h('span', { class: 't', text: s.n }),
     h('button', { text: '▶ Auftritt', title: 'Setliste im Auftrittsmodus durchspielen', onclick: () => startSetlist(setView) }),
     h('button', { class: 'icon', text: '⋯', onclick: () => setMenu(setView) }));
+  if (s.of) list.append(h('div', { class: 'empty-note', style: 'padding:4px 10px;', text: '⤓ Offline für alle Geräte – auf diesem Gerät: ' + setOfflineLabel(s) + (cachingNow ? ' · lädt …' : '') }));
   if (!s.it.length) list.append(h('div', { class: 'empty-note', text: 'Leer. Füge Songs über ihr ⋯-Menü («Zur Setliste hinzufügen») hinzu.' }));
   s.it.forEach((sid, i) => {
     const song = lib.songs[sid];
@@ -2675,7 +2676,8 @@ function setMenu(id) {
   const s = lib.setlists[id];
   menuSheet('♫ ' + s.n, [
     { label: '▶ Im Auftrittsmodus starten', fn: () => startSetlist(id) },
-    { label: '⇩ Alles offline speichern', fn: () => cacheItems(s.it.flatMap(sid => songOfflineItems(sid))) },
+    { label: s.of ? '⤓ Offline für alle Geräte: ausschalten' : '⤓ Offline für alle Geräte (automatisch aktuell halten)', fn: () => toggleSetOffline(id) },
+    { label: '⇩ Jetzt einmalig offline speichern (nur dieses Gerät)', fn: () => cacheItems(s.it.flatMap(sid => songOfflineItems(sid))) },
     { label: '📤 Setliste teilen' + (s.sh ? ' (geteilt)' : '') + ' …', fn: () => shareDialog('set', id) },
     { label: '✎ Umbenennen', fn: () => { const n = (prompt('Neuer Name der Setliste:', s.n) || '').trim(); if (n) setTouch(id, x => { x.n = n; }); } },
     { label: '🗑 Setliste löschen', danger: true, fn: () => { if (confirm('Setliste «' + s.n + '» löschen? (Die Songs bleiben erhalten.)')) { setTouch(id, x => { x.d = 1; }); if (setView === id) setView = null; renderSidebar(); } } }
@@ -2803,6 +2805,38 @@ async function cacheItems(list) {
   if (failed.length) { setStatus(`${n} gespeichert, ${failed.length} fehlgeschlagen`, 'error'); toast('Nicht geladen: ' + failed.slice(0, 3).join(', ') + (failed.length > 3 ? ' …' : ''), 6000); }
   else setStatus(`${n} Dateien offline verfügbar`, 'ok');
   renderSidebar();
+}
+// --- Offline-Kopie pro Setliste, für alle Geräte (v2.65.0) ---------------
+// Setlisten mit Merkmal «of» (wird mit library.json abgeglichen): Nach jedem Abgleich, beim Zurückkehren ins Netz
+// lädt die App fehlende Blätter und Audio-Dateien dieser Songs still nach und erneuert Blätter, die in Drive
+// geändert wurden (md5 verschieden; lokal geänderte, noch nicht hochgeladene Text-Blätter bleiben unangetastet).
+const offlineSetItems = () => { const seen = new Set(), out = [];
+  aliveSetlists().filter(s => s.of).forEach(s => (s.it || []).forEach(sid => songOfflineItems(sid).forEach(it => { if (!seen.has(it.id)) { seen.add(it.id); out.push(it); } })));
+  return out; };
+const setOfflineLabel = (s) => { const it = (s.it || []).flatMap(sid => songOfflineItems(sid)), sh = it.filter(x => x.kind === 'sheet'), au = it.filter(x => x.kind !== 'sheet'), have = l => l.filter(x => cachedIds.has(x.id)).length;
+  return `Blätter ${have(sh)}/${sh.length} · Audio ${have(au)}/${au.length}`; };
+async function autoOffline() {
+  if (cachingNow || !isOnline() || (typeof NET !== 'undefined' && !NET.ok) || !tokenValid()) return;
+  const items = offlineSetItems(); if (!items.length) return;
+  const todo = [];
+  for (const it of items) {
+    if (!cachedIds.has(it.id)) { todo.push(it); continue; }
+    if (it.kind !== 'sheet') continue;
+    const f = files.find(x => x.id === it.id), rec = await getBlobRec(it.id);
+    if (f && rec && rec.md5 && f.md5Checksum && rec.md5 !== f.md5Checksum && !rec.dirty) todo.push(it);   // in Drive geändert
+  }
+  if (!todo.length) return;
+  cachingNow = true; let n = 0;
+  try { for (const it of todo) { try { await cacheItem(it); n++; } catch (e) { logErr('autoOffline', (e && e.message) || String(e)); if (!isOnline()) break; } } }
+  finally { cachingNow = false; }
+  if (n) renderSidebar();
+}
+function toggleSetOffline(id) {
+  const on = !lib.setlists[id].of;
+  setTouch(id, x => { if (on) x.of = 1; else delete x.of; });
+  if (on) { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} }
+  toast(on ? 'Offline für alle Geräte: Blätter und Audio dieser Setliste werden auf jedem Gerät gespeichert und aktuell gehalten.' : 'Offline-Merkmal entfernt (bereits gespeicherte Kopien bleiben).', 5000);
+  renderSidebar(); if (on) autoOffline();
 }
 const cacheMany = (list) => cacheItems(list.map(f => ({ id: f.id, name: f.name, kind: 'sheet', f })));
 const offlineLabel = () => { const st = offlineStats(); return `Blätter ${st.sheets[0]}/${st.sheets[1]} · Audio ${st.audio[0]}/${st.audio[1]}`; };
@@ -4436,6 +4470,7 @@ async function syncAll(force) {
     if (statusEl.className !== 'error') setStatus('');
   } catch (e) { syncFail(e); }
   updateSyncState();
+  setTimeout(() => autoOffline().catch(() => {}), 50);
 }
 
 function pendingCount() { return dirtyIds.size + textDirtyIds.size + (libDirty ? 1 : 0); }
@@ -4547,7 +4582,7 @@ async function netCheck() {
     await fetch('https://www.googleapis.com/drive/v3/about?fields=kind&_=' + Date.now(), { mode:'no-cors', cache:'no-store', signal:c.signal }); clearTimeout(t); ok = true; } catch (e) { ok = false; } }
   const was = NET.ok;
   if (ok !== NET.ok || !NET.shown) { NET.ok = ok; NET.shown = true; netShow(); }
-  if (ok && !was) { try { updateSyncState(); if (pendingCount() && tokenValid()) syncAll(true); } catch (e) {} }
+  if (ok && !was) { try { updateSyncState(); if (pendingCount() && tokenValid()) syncAll(true); else setTimeout(() => autoOffline().catch(() => {}), 500); } catch (e) {} }
   return ok;
 }
 function netInit() { netShow(); netCheck();

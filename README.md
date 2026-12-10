@@ -34,6 +34,12 @@ In `index.html` oben im `CONFIG`-Block steht die `CLIENT_ID` (OAuth-Client-Typ �
 
 ## Änderungslog
 
+### v2.65.0 – Offline pro Setliste für alle Geräte
+- Im ⋯-Menü einer Setliste: «⤓ Offline für alle Geräte». Das Merkmal wird mit Drive abgeglichen (z. B. am PC setzen, das Tablet übernimmt es). Jedes Gerät lädt danach nach jedem Abgleich und sobald das Internet zurückkommt still alle Blätter und Audio-Dateien (Aufnahmen, Backing-Tracks, Referenzmelodie) der Songs dieser Setliste – auch neu hinzugefügte Songs.
+- In Drive geänderte Blätter werden in der Offline-Kopie automatisch erneuert (lokal geänderte, noch nicht hochgeladene Text-Blätter bleiben unangetastet).
+- In der Setliste steht der Stand für dieses Gerät («Blätter x/y · Audio x/y»), in der Übersicht ist sie mit «⤓ offline» markiert. «Jetzt einmalig offline speichern» (nur dieses Gerät) bleibt erhalten.
+- Nur im Code und in den automatischen Tests geprüft, nicht am echten Gerät.
+
 ### v2.64.0 – Netzstatus-Anzeige
 - Kleine Pille in der Kopfzeile: grün «Online», wenn Internet erreichbar ist, rot «Offline», wenn nicht (am Handy sehr schmal nur als Punkt). Geprüft mit einer echten Anfrage an Google alle 15 s und beim Wechsel des Netzes/beim Zurückkehren in die App – WLAN ohne Internet zeigt also «Offline». Hotspot und Heim-WLAN kann der Browser nicht unterscheiden (wie Schola-Planer Build 68 / Notator Build 471).
 - Wird die Verbindung wieder erreichbar und sind Änderungen offen, gleicht die App einmal automatisch mit Drive ab.
